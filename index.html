@@ -1,0 +1,246 @@
+const ADMIN_PASSWORD = "Rayzensenikratosözledi";
+const PLACEMENT_POINTS = {1:10,2:6,3:5,4:4,5:3,6:2,7:1,8:1};
+const STORAGE_KEY = "gp2_org_state_v2";
+const DEFAULT_STATE = {
+  settings:{announcement:"GP2 ORGANİZASYON · Günlük Scrim & Turnuva Kayıtları Açık!",whatsappNumber:"905550000000",whatsappGroup:"https://chat.whatsapp.com/",instagramLink:"https://www.instagram.com/channel/RfyzMisGaxn8ZuzX/"},
+  events:[
+    {id:"gp2-daily-rondo",title:"GP2 DAILY SCRIMS · RONDO",type:"scrim",status:"open",map:"PUBG MOBILE · RONDO · SQUAD",date:new Date(Date.now()+86400000).toISOString(),prize:"Ücretsiz",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"},2:{team:"TENAX ESPORTS",tag:"TNX"},3:{team:"FORCE ESPORTS",tag:"FRC"}},results:[]},
+    {id:"gp2-arena-cup",title:"GP2 ARENA CUP · 5.000 ₺",type:"tournament",status:"open",map:"ERANGEL + MIRAMAR + RONDO",date:new Date(Date.now()+86400000*3).toISOString(),prize:"5.000 ₺",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"},2:{team:"X7 ESPOR",tag:"X7"}},results:[]},
+    {id:"gp2-night-42",title:"GP2 NIGHT SCRIMS #42",type:"completed",status:"completed",map:"PUBG MOBILE · ERANGEL",date:new Date(Date.now()-86400000*2).toISOString(),prize:"1.500 ₺",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"}},results:[{team:"GP2 ESPORTS",matches:4,wwcd:2,kills:34,placement:26},{team:"TENAX ESPORTS",matches:4,wwcd:1,kills:29,placement:21},{team:"X7 ESPOR",matches:4,wwcd:1,kills:24,placement:17}]}
+  ],
+  teams:[{id:"tm-1",name:"GP2 ESPORTS",tag:"GP2",captain:"@gp2_org",color:"from-red-600 to-red-900",roster:["GP2xKratos","GP2xRayzen","GP2xVortex","GP2xGhost"],verified:true}],
+  applications:[]
+};
+let state=(()=>{try{const r=localStorage.getItem(STORAGE_KEY);if(!r)return structuredClone(DEFAULT_STATE);const p=JSON.parse(r);return{settings:{...DEFAULT_STATE.settings,...(p.settings||{})},events:p.events||structuredClone(DEFAULT_STATE.events),teams:p.teams||structuredClone(DEFAULT_STATE.teams),applications:p.applications||[]};}catch{return structuredClone(DEFAULT_STATE);}})();
+let isAdmin=localStorage.getItem("gp2_is_admin")==="true";
+let currentUser=JSON.parse(localStorage.getItem("gp2_current_user")||"null");
+let currentFilter="all";
+const saveState=()=>localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const $=id=>document.getElementById(id);
+
+function drawRoundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();}
+
+function switchMainTab(tab){
+  document.querySelectorAll(".main-view").forEach(v=>v.classList.add("hidden"));
+  $("view-"+tab)?.classList.remove("hidden");
+  document.querySelectorAll(".bnav-btn").forEach(b=>b.className="bnav-btn flex flex-col items-center justify-center gap-0.5 text-zinc-400");
+  const b=$("bnav-"+tab);if(b)b.className=`bnav-btn flex flex-col items-center justify-center gap-0.5 font-bold ${tab==="yonetici"?"text-amber-400":"text-red-400"}`;
+  if(isAdmin)$("bnav-yonetici").classList.add("text-amber-400");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function applySettings(){$("announcement-text").textContent=state.settings.announcement;$("hero-ig-link").href=state.settings.instagramLink||"#";$("hero-wp-link").href=state.settings.whatsappGroup||"#";}
+function filterEvents(t,btn){currentFilter=t;document.querySelectorAll(".filter-btn").forEach(b=>b.className="filter-btn btn bg-white/5 text-zinc-300");if(btn)btn.className="filter-btn btn bg-red-600 text-white";renderEvents();}
+function fmtCD(iso){const d=new Date(iso)-Date.now();if(d<=0)return"Başladı/Bitti";const g=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000),s=Math.floor(d%60000/1000);return`${g>0?g+"g ":""}${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;}
+
+function renderEvents(){
+  $("stat-active-events").textContent=state.events.filter(e=>e.status==="open").length;
+  $("stat-total-teams").textContent=state.teams.length;
+  const list=state.events.filter(e=>currentFilter==="all"?true:e.type===currentFilter);
+  $("events-grid").innerHTML=list.map(ev=>{
+    const f=Object.keys(ev.slots||{}).length,pct=Math.min(100,Math.round(f/ev.maxTeams*100)),comp=ev.status==="completed";
+    return`<div class="card p-5 flex flex-col justify-between ${isAdmin?"!border-amber-500/40":""}">
+      <div><div class="flex justify-between mb-2"><span class="px-2 py-0.5 rounded text-[11px] font-bold ${comp?"bg-zinc-800 text-zinc-300":"bg-emerald-500/20 text-emerald-400"}">${comp?"Bitti":"Kayıt Açık"}</span><span class="text-xs font-bold text-amber-400">${esc(ev.prize)}</span></div>
+      <div class="text-[11px] text-red-400 font-semibold">${esc(ev.map)}</div><h3 class="font-display font-bold text-2xl mb-2">${esc(ev.title)}</h3>
+      <div class="text-xs text-zinc-400 mb-3">Süre: <strong class="text-amber-300 countdown-el" data-date="${ev.date}">${fmtCD(ev.date)}</strong> · ${f}/${ev.maxTeams}</div>
+      <div class="w-full h-1.5 bg-zinc-800 rounded-full mb-4 overflow-hidden"><div class="h-full bg-red-500" style="width:${pct}%"></div></div></div>
+      <div class="space-y-2"><div class="grid grid-cols-2 gap-2"><button onclick="jumpToSlots('${ev.id}')" class="btn bg-white/5 text-white">Slotlar</button>${comp?`<button onclick="jumpToResult('${ev.id}')" class="btn bg-amber-500 text-black">Result</button>`:`<button onclick="openApplyModal('${ev.id}')" class="btn bg-red-600 text-white">Başvur</button>`}</div>
+      ${isAdmin?`<div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10"><button onclick="switchMainTab('yonetici');switchAdminSubTab('etkinlik')" class="py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">👑 Düzenle</button><button onclick="adminDeleteEvent('${ev.id}')" class="py-1 rounded bg-red-600/20 text-red-300 text-[11px] font-bold">Sil</button></div>`:""}</div></div>`;
+  }).join("");
+}
+
+function populateSelects(){["slot-event-select","result-event-select","apply-event-id","adm-slot-event-select","adm-res-event-select"].forEach(id=>{const el=$(id);if(!el)return;const prev=el.value;el.innerHTML=state.events.map(e=>`<option value="${e.id}">${esc(e.title)}</option>`).join("");if(id==="result-event-select"&&!prev){const c=state.events.find(x=>x.results.length);if(c)el.value=c.id;}else if(prev&&state.events.some(x=>x.id===prev))el.value=prev;});}
+function jumpToSlots(id){$("slot-event-select").value=id;renderSlots();$("slotlar-sec").scrollIntoView({behavior:"smooth"});}
+function jumpToResult(id){$("result-event-select").value=id;renderResults();$("result-sec").scrollIntoView({behavior:"smooth"});}
+
+function renderSlots(){
+  const ev=state.events.find(e=>e.id===$("slot-event-select").value)||state.events[0],q=$("slot-search").value.trim().toLowerCase();if(!ev)return;
+  let h="";for(let i=1;i<=ev.maxTeams;i++){const sl=ev.slots[i],nm=sl?sl.team:"BOŞ SLOT";if(q&&!nm.toLowerCase().includes(q)&&!String(i).includes(q))continue;
+    h+=`<div class="flex items-center justify-between p-2.5 rounded-xl border ${sl?"card":"border-dashed border-white/10"}"><div class="flex items-center gap-2 truncate"><span class="w-7 h-7 rounded bg-red-600/20 text-red-400 font-display font-bold flex items-center justify-center text-xs">#${i}</span><span class="text-xs font-bold truncate ${sl?"text-white":"text-zinc-600"}">${esc(nm)}</span></div>${isAdmin?`<button onclick="quickAdminEditSlot('${ev.id}',${i})" class="text-[11px] text-amber-400 font-bold">Düzenle</button>`:(sl?"":`<button onclick="openApplyModal('${ev.id}',${i})" class="text-[11px] text-red-400 font-bold">Al</button>`)}</div>`;}
+  $("slots-grid").innerHTML=h;
+}
+
+function renderResults(){
+  const ev=state.events.find(e=>e.id===$("result-event-select").value)||state.events[0];
+  if(!ev||!ev.results.length){$("champion-banner").innerHTML="";$("result-tbody").innerHTML=`<tr><td colspan="7" class="p-6 text-center text-zinc-500">Henüz Result yok.</td></tr>`;return;}
+  const s=[...ev.results].map(r=>({...r,total:r.kills+r.placement})).sort((a,b)=>b.total-a.total||b.wwcd-a.wwcd);
+  $("champion-banner").innerHTML=`<div class="card p-4 border-amber-500/40 bg-amber-500/10 flex justify-between items-center"><div><div class="text-[11px] text-amber-300 font-bold">🏆 ŞAMPİYON</div><div class="font-display font-bold text-2xl">${esc(s[0].team)}</div></div><div class="font-display font-bold text-2xl text-red-400">${s[0].total} Puan</div></div>`;
+  $("result-tbody").innerHTML=s.map((r,i)=>`<tr><td class="p-3 font-bold ${i===0?"text-amber-400":"text-zinc-400"}">#${i+1}</td><td class="p-3 font-bold">${esc(r.team)}</td><td class="p-3 text-center">${r.matches}</td><td class="p-3 text-center text-amber-400">${r.wwcd}</td><td class="p-3 text-center">${r.kills}</td><td class="p-3 text-center">${r.placement}</td><td class="p-3 text-right font-bold">${r.total}</td></tr>`).join("");
+}
+
+function openApplyModal(evId,slot){populateSelects();if(evId)$("apply-event-id").value=evId;if(slot)$("apply-slot").value=slot;$("apply-modal").classList.remove("hidden");$("apply-modal").classList.add("flex");}
+function closeApplyModal(){$("apply-modal").classList.add("hidden");$("apply-modal").classList.remove("flex");}
+function submitApplication(e){e.preventDefault();const ev=state.events.find(x=>x.id===$("apply-event-id").value);state.applications.unshift({id:"app-"+Date.now(),eventId:ev?.id||"",eventTitle:ev?.title||"-",team:$("apply-team").value.trim().toUpperCase(),tag:$("apply-tag").value.trim().toUpperCase(),contact:$("apply-contact").value.trim(),slot:$("apply-slot").value.trim(),roster:$("apply-roster").value.trim(),userNick:currentUser?currentUser.nick:"",status:"pending"});saveState();if(typeof syncUserUI==="function")syncUserUI();if(isAdmin&&typeof renderAdminAll==="function")renderAdminAll();closeApplyModal();alert("Başvurun yönetici onayına gönderildi!");}
+function sendApplyToWhatsApp(){const ev=state.events.find(x=>x.id===$("apply-event-id").value);const m=`*GP2 BAŞVURU*\nEtkinlik: ${ev?.title||"-"}\nTakım: ${$("apply-team").value} [${$("apply-tag").value}]\nSlot: #${$("apply-slot").value||"Oto"}\nİletişim: ${$("apply-contact").value}\nKadro: ${$("apply-roster").value}`;window.open(`https://wa.me/${state.settings.whatsappNumber}?text=${encodeURIComponent(m)}`,"_blank");}
+
+function downloadSlotPNG(){const ev=state.events.find(e=>e.id===$("slot-event-select").value)||state.events[0];if(!ev)return;const c=$("export-canvas"),ctx=c.getContext("2d");ctx.fillStyle="#08080b";ctx.fillRect(0,0,1920,1080);ctx.fillStyle="#ef4444";ctx.fillRect(0,160,1920,4);ctx.fillStyle="#fff";ctx.font="bold 54px Rajdhani,sans-serif";ctx.fillText("GP2 ORGANİZASYON · SLOT LİSTESİ",70,80);ctx.fillStyle="#fbbf24";ctx.font="bold 26px Inter,sans-serif";ctx.fillText(ev.title,70,130);for(let i=1;i<=24;i++){const x=i<=12?70:990,y=200+((i-1)%12)*68,sl=ev.slots[i];ctx.fillStyle="#14141b";drawRoundRect(ctx,x,y,860,54,10);ctx.fill();ctx.fillStyle="#ef4444";drawRoundRect(ctx,x+8,y+7,70,40,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 24px Inter,sans-serif";ctx.fillText("#"+i,x+24,y+36);ctx.fillText(sl?sl.team:"BOŞ SLOT",x+100,y+36);}const a=document.createElement("a");a.download=`GP2-Slot-${ev.id}.png`;a.href=c.toDataURL("image/png");a.click();}
+function downloadResultPNG(){const ev=state.events.find(e=>e.id===$("result-event-select").value)||state.events[0];if(!ev||!ev.results.length)return alert("Result yok.");const s=[...ev.results].map(r=>({...r,total:r.kills+r.placement})).sort((a,b)=>b.total-a.total);const c=$("export-canvas"),ctx=c.getContext("2d");ctx.fillStyle="#08080b";ctx.fillRect(0,0,1920,1080);ctx.fillStyle="#f59e0b";ctx.fillRect(0,160,1920,4);ctx.fillStyle="#fff";ctx.font="bold 54px Rajdhani,sans-serif";ctx.fillText("GP2 ORGANİZASYON · RESULT",70,80);ctx.fillStyle="#fbbf24";ctx.font="bold 26px Inter,sans-serif";ctx.fillText(ev.title+" · ŞAMPİYON: "+s[0].team,70,130);s.slice(0,14).forEach((r,i)=>{const y=210+i*56;ctx.fillStyle="#14141b";drawRoundRect(ctx,70,y,1780,46,8);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 23px Inter,sans-serif";ctx.fillText(`#${i+1} ${r.team}`,100,y+31);ctx.fillText(`Kill: ${r.kills} | Sıra P: ${r.placement} | TOPLAM: ${r.total}`,1180,y+31);});const a=document.createElement("a");a.download=`GP2-Result-${ev.id}.png`;a.href=c.toDataURL("image/png");a.click();}
+
+function refreshAll(){applySettings();populateSelects();renderEvents();renderSlots();renderResults();if(typeof renderTeams==="function")renderTeams();if(typeof syncUserUI==="function")syncUserUI();if(isAdmin&&typeof renderAdminAll==="function")renderAdminAll();}
+setInterval(()=>document.querySelectorAll(".countdown-el").forEach(el=>el.textContent=fmtCD(el.dataset.date)),1000);
+refreshAll();
+$("view-giris").innerHTML=`
+  <h2 class="font-display font-bold text-3xl mb-5">Giriş Yap & Profilim</h2>
+  <form id="user-auth-box" onsubmit="handleUserLogin(event)" class="card p-6 space-y-3">
+    <input id="u-nick" required placeholder="Oyun İçi Nick *" class="inp" />
+    <input id="u-pubgid" required placeholder="PUBG Mobile ID *" class="inp" />
+    <div class="grid grid-cols-2 gap-2"><input id="u-contact" placeholder="Instagram / Tel" class="inp" /><select id="u-role" class="inp"><option>IGL (Kaptan)</option><option>Fragger</option><option>Sniper</option><option>Support</option></select></div>
+    <input id="u-pass" required type="password" placeholder="Şifre *" class="inp" />
+    <button type="submit" class="btn bg-red-600 text-white w-full py-3">Giriş Yap / Kayıt Ol</button>
+  </form>
+  <div id="user-profile-box" class="hidden space-y-4">
+    <div class="card p-5 flex flex-wrap items-center justify-between gap-3 border-red-500/30">
+      <div class="flex items-center gap-3"><div id="prof-avatar" class="w-12 h-12 rounded-xl bg-red-600 flex items-center justify-center font-display font-bold text-2xl">G</div><div><div id="prof-nick" class="font-display font-bold text-2xl"></div><div id="prof-meta" class="text-xs text-zinc-400"></div></div></div>
+      <div class="flex gap-2"><button onclick="switchMainTab('takim')" class="btn bg-white text-black">Takım Kur</button><button onclick="logoutUser()" class="btn bg-white/10 text-white">Çıkış</button></div>
+    </div>
+    <div class="card p-5"><h3 class="font-bold mb-2">Başvurularım</h3><div id="user-applications-list" class="space-y-2 text-xs text-zinc-400"></div></div>
+  </div>`;
+
+$("view-takim").innerHTML=`
+  <h2 class="font-display font-bold text-3xl mb-5">Takım Oluştur</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
+    <form onsubmit="createTeam(event)" class="card p-5 space-y-3">
+      <div class="grid grid-cols-3 gap-2"><input id="t-name" oninput="updateTeamPreview()" required placeholder="Takım Adı *" class="col-span-2 inp" /><input id="t-tag" oninput="updateTeamPreview()" required maxlength="4" placeholder="Tag *" class="inp uppercase" /></div>
+      <div class="grid grid-cols-2 gap-2"><input id="t-captain" oninput="updateTeamPreview()" required placeholder="Kaptan (@ig/Tel) *" class="inp" /><select id="t-color" onchange="updateTeamPreview()" class="inp"><option value="from-red-600 to-red-900">Kırmızı</option><option value="from-amber-500 to-orange-700">Altın</option><option value="from-emerald-500 to-teal-800">Yeşil</option><option value="from-blue-600 to-indigo-900">Mavi</option></select></div>
+      <div class="grid grid-cols-2 gap-2"><input id="t-p1" required placeholder="1. Oyuncu" class="inp text-xs" /><input id="t-p2" required placeholder="2. Oyuncu" class="inp text-xs" /><input id="t-p3" required placeholder="3. Oyuncu" class="inp text-xs" /><input id="t-p4" required placeholder="4. Oyuncu" class="inp text-xs" /></div>
+      <input id="t-sub" placeholder="Yedek (Opsiyonel)" class="inp text-xs" />
+      <button type="submit" class="btn bg-amber-500 text-black w-full py-3">Takımı Kaydet</button>
+    </form>
+    <div class="card p-5 flex flex-col justify-between">
+      <div><div class="text-xs text-zinc-400 mb-2">ÖNİZLEME</div><div id="team-preview-card" class="rounded-2xl p-5 bg-gradient-to-br from-red-600 to-red-900 border border-white/20"><span id="prev-tag" class="px-2 py-0.5 rounded bg-black/40 text-xs font-bold">[TAG]</span><div id="prev-name" class="font-display font-bold text-3xl mt-2">TAKIM ADINIZ</div><div id="prev-captain" class="text-xs text-white/80">Kaptan: -</div></div></div>
+      <p class="text-xs text-zinc-400 mt-3">Kaydettiğin takımla tek tıkla scrimlere başvurabilirsin.</p>
+    </div>
+  </div>
+  <h3 class="font-display font-bold text-2xl mb-3">Kayıtlı Takımlar</h3>
+  <div id="teams-list-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>`;
+
+$("view-asistan").innerHTML=`
+  <div class="flex items-center justify-between mb-4"><h2 class="font-display font-bold text-3xl">GP2 Akıllı Asistan</h2><span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">● Çevrimiçi</span></div>
+  <div class="flex flex-wrap gap-1.5 mb-3">
+    <button onclick="askAssistant('Nasıl katılırım?')" class="btn bg-white/5 border border-white/10">Nasıl katılırım?</button>
+    <button onclick="askAssistant('Puanlama nasıl?')" class="btn bg-white/5 border border-white/10">Puanlama?</button>
+    <button onclick="askAssistant('Oda ID ve şifre?')" class="btn bg-white/5 border border-white/10">Oda ID/Şifre?</button>
+    <button onclick="askAssistant('Kurallar neler?')" class="btn bg-white/5 border border-white/10">Kurallar?</button>
+    <button onclick="askAssistant('Ödüller nasıl ödenir?')" class="btn bg-white/5 border border-white/10">Ödüller?</button>
+  </div>
+  <div class="card overflow-hidden flex flex-col h-[50vh] min-h-[320px]">
+    <div id="assistant-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+    <form onsubmit="handleAssistantForm(event)" class="p-3 border-t border-white/10 flex gap-2"><input id="assistant-input" placeholder="Bir soru yaz..." class="inp flex-1" /><button type="submit" class="btn bg-red-600 text-white">Gönder</button></form>
+  </div>`;
+
+function syncUserUI(){
+  $("user-auth-box").classList.toggle("hidden",!!currentUser);$("user-profile-box").classList.toggle("hidden",!currentUser);
+  $("nav-user-label").textContent=currentUser?currentUser.nick:"Giriş Yap";$("nav-user-dot").className=`w-2 h-2 rounded-full ${currentUser?"bg-emerald-400":"bg-zinc-500"}`;
+  if(currentUser){
+    $("prof-avatar").textContent=currentUser.nick[0].toUpperCase();$("prof-nick").textContent=currentUser.nick;$("prof-meta").textContent=`ID: ${currentUser.pubgId} · ${currentUser.role}`;
+    const apps=state.applications.filter(a=>a.userNick===currentUser.nick);
+    $("user-applications-list").innerHTML=apps.length?apps.map(a=>`<div class="p-2 rounded bg-white/5 flex justify-between"><span>${esc(a.team)} · ${esc(a.eventTitle)}</span><strong class="text-amber-300">${a.status}</strong></div>`).join(""):"Başvuru yok.";
+  }
+}
+function handleUserLogin(e){e.preventDefault();currentUser={nick:$("u-nick").value.trim(),pubgId:$("u-pubgid").value.trim(),contact:$("u-contact").value.trim(),role:$("u-role").value};localStorage.setItem("gp2_current_user",JSON.stringify(currentUser));syncUserUI();}
+function logoutUser(){currentUser=null;localStorage.removeItem("gp2_current_user");syncUserUI();}
+function updateTeamPreview(){$("team-preview-card").className=`rounded-2xl p-5 bg-gradient-to-br ${$("t-color").value} border border-white/20`;$("prev-name").textContent=($("t-name").value.trim()||"TAKIM ADINIZ").toUpperCase();$("prev-tag").textContent=`[${($("t-tag").value.trim()||"TAG").toUpperCase()}]`;$("prev-captain").textContent="Kaptan: "+($("t-captain").value.trim()||"-");}
+function createTeam(e){e.preventDefault();state.teams.unshift({id:"tm-"+Date.now(),name:$("t-name").value.trim().toUpperCase(),tag:$("t-tag").value.trim().toUpperCase(),captain:$("t-captain").value.trim(),color:$("t-color").value,verified:false,roster:[$("t-p1").value,$("t-p2").value,$("t-p3").value,$("t-p4").value,$("t-sub").value].filter(Boolean)});saveState();renderTeams();renderEvents();e.target.reset();updateTeamPreview();alert("Takım oluşturuldu!");}
+function renderTeams(){$("teams-list-grid").innerHTML=state.teams.map(t=>`<div class="card p-4 flex flex-col justify-between"><div><div class="rounded-xl p-4 bg-gradient-to-br ${esc(t.color)} mb-2"><span class="px-2 py-0.5 rounded bg-black/40 text-[11px] font-bold">[${esc(t.tag)}]</span> ${t.verified?"✔":""}<div class="font-display font-bold text-2xl mt-1">${esc(t.name)}</div><div class="text-xs text-white/80">${esc(t.captain)}</div></div><div class="text-xs text-zinc-400 mb-3">${t.roster.map(esc).join(", ")}</div></div><button onclick="applyWithTeam('${t.id}')" class="btn bg-red-600 text-white w-full">Bu Takımla Başvur</button></div>`).join("");}
+function applyWithTeam(id){const t=state.teams.find(x=>x.id===id);if(!t)return;openApplyModal();$("apply-team").value=t.name;$("apply-tag").value=t.tag;$("apply-contact").value=t.captain;$("apply-roster").value=t.roster.join(", ");}
+
+function addBot(h,btns=[]){const b=btns.map(x=>`<button onclick="${x.a}" class="px-2.5 py-1 rounded bg-white/10 text-xs font-bold text-amber-300">${esc(x.l)}</button>`).join("");$("assistant-messages").innerHTML+=`<div class="flex justify-start"><div class="max-w-[85%] p-3 rounded-2xl bg-zinc-900 border border-white/10"><div class="text-[10px] text-emerald-400 font-bold mb-1">GP2 Asistan</div><div>${h}</div>${b?`<div class="flex gap-1.5 mt-2">${b}</div>`:""}</div></div>`;$("assistant-messages").scrollTop=99999;}
+function handleAssistantForm(e){e.preventDefault();const q=$("assistant-input").value.trim();if(!q)return;$("assistant-input").value="";askAssistant(q);}
+function askAssistant(q){$("assistant-messages").innerHTML+=`<div class="flex justify-end"><div class="max-w-[80%] p-3 rounded-2xl bg-red-600 text-white">${esc(q)}</div></div>`;const s=q.toLowerCase();setTimeout(()=>{if(s.includes("katıl")||s.includes("başvur"))addBot("<strong>Takım Kur</strong> kısmından takımını kaydet veya <strong>Başvur</strong> butonundan slot seç.",[{l:"Takım Kur",a:"switchMainTab('takim')"},{l:"Başvur",a:"openApplyModal()"}]);else if(s.includes("puan")||s.includes("kill"))addBot("Puanlama: 1.=10, 2.=6, 3.=5, 4.=4, 5.=3, 6.=2, 7-8.=1 puan + Her Kill 1 puan.");else if(s.includes("id")||s.includes("şifre")||s.includes("oda"))addBot("Oda ID ve Şifre maçtan <strong>15 dk önce</strong> WhatsApp grubunda paylaşılır.");else if(s.includes("kural")||s.includes("hile"))addBot("Emülatör, hile, config ve teaming yasaktır; herkes kendi slotunda beklemelidir.");else if(s.includes("ödül"))addBot("Ödüller Result onaylanınca kaptanın IBAN/Papara hesabına ödenir.");else addBot("Scrimler, kurallar, puanlama, oda ID veya ödüller hakkında sorabilirsin.",[{l:"WhatsApp",a:"window.open('https://wa.me/'+state.settings.whatsappNumber,'_blank')"}]);$("view-yonetici").innerHTML=`
+  <div id="admin-gate-box" class="max-w-md mx-auto card p-6 border-amber-500/30">
+    <div class="text-3xl mb-2">👑</div>
+    <h2 class="font-display font-bold text-3xl mb-1">Yönetici Girişi</h2>
+    <p class="text-xs text-zinc-400 mb-4">Yönetici şifresini girerek tüm siteyi yönetebilirsin.</p>
+    <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+      <input id="admin-password-input" required type="password" placeholder="Yönetici Şifresi" class="inp" />
+      <button type="submit" class="btn bg-amber-500 text-black w-full py-3">Giriş Yap</button>
+    </form>
+  </div>
+  <div id="admin-dashboard-box" class="hidden space-y-5">
+    <div class="card p-5 border-amber-500/30 flex flex-wrap justify-between items-center gap-3">
+      <div><div class="text-xs font-bold text-amber-300">👑 TAM YETKİLİ PANEL</div><h2 class="font-display font-bold text-2xl">Hoş Geldin, Yönetici!</h2></div>
+      <div class="flex gap-2"><button onclick="copyGitHubExport()" class="btn bg-white text-black">Yedek Kopyala</button><button onclick="logoutAdmin()" class="btn bg-red-600 text-white">Çıkış</button></div>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button onclick="switchAdminSubTab('genel',this)" class="adm-sub-btn btn bg-amber-500 text-black">Genel & Link</button>
+      <button onclick="switchAdminSubTab('etkinlik',this)" class="adm-sub-btn btn bg-white/5 text-zinc-300">Scrim & Oda ID</button>
+      <button onclick="switchAdminSubTab('slot',this)" class="adm-sub-btn btn bg-white/5 text-zinc-300">Slotlar</button>
+      <button onclick="switchAdminSubTab('basvuru',this)" class="adm-sub-btn btn bg-white/5 text-zinc-300">Başvurular (<span id="adm-app-count">0</span>)</button>
+      <button onclick="switchAdminSubTab('result',this)" class="adm-sub-btn btn bg-white/5 text-zinc-300">Result</button>
+      <button onclick="switchAdminSubTab('takimlar',this)" class="adm-sub-btn btn bg-white/5 text-zinc-300">Takımlar</button>
+    </div>
+    <div id="adm-sub-genel" class="adm-sub-panel card p-5 space-y-3">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div><label class="text-xs text-zinc-400">Duyuru Bandı</label><input id="cfg-announcement" class="inp mt-1" /></div>
+        <div><label class="text-xs text-zinc-400">WhatsApp No (90...)</label><input id="cfg-wp-num" class="inp mt-1" /></div>
+        <div><label class="text-xs text-zinc-400">WhatsApp Grup Link</label><input id="cfg-wp-link" class="inp mt-1" /></div>
+        <div><label class="text-xs text-zinc-400">Instagram Link</label><input id="cfg-ig-link" class="inp mt-1" /></div>
+      </div>
+      <div class="flex gap-2"><button onclick="saveSiteSettings()" class="btn bg-emerald-600 text-white">Kaydet</button><button onclick="resetAllDemoData()" class="btn bg-red-600/20 text-red-300">Sıfırla</button></div>
+    </div>
+    <div id="adm-sub-etkinlik" class="adm-sub-panel hidden space-y-4">
+      <div class="card p-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <input id="adm-ev-title" placeholder="Başlık" class="inp" /><input id="adm-ev-map" placeholder="Harita" class="inp" /><input id="adm-ev-prize" placeholder="Ödül" class="inp" />
+        <input id="adm-ev-date" type="datetime-local" class="inp" /><select id="adm-ev-type" class="inp"><option value="scrim">Daily Scrim</option><option value="tournament">Ödüllü Turnuva</option></select>
+        <button onclick="adminCreateEvent()" class="btn bg-red-600 text-white">+ Etkinlik Ekle</button>
+      </div>
+      <div id="adm-events-list" class="space-y-3"></div>
+    </div>
+    <div id="adm-sub-slot" class="adm-sub-panel hidden card p-5 space-y-3">
+      <div class="flex flex-wrap justify-between gap-2"><select id="adm-slot-event-select" onchange="renderAdminSlots()" class="inp !w-auto"></select><button onclick="adminClearAllSlots()" class="btn bg-red-600/20 text-red-300">Tümünü Boşalt</button></div>
+      <div id="adm-slots-editor" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+    </div>
+    <div id="adm-sub-basvuru" class="adm-sub-panel hidden card p-5"><div id="adm-applications-list" class="space-y-2.5"></div></div>
+    <div id="adm-sub-result" class="adm-sub-panel hidden card p-5 space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-2"><select id="adm-res-event-select" onchange="renderAdminResults()" class="col-span-2 inp"></select><input id="adm-res-team" placeholder="Takım" class="col-span-2 sm:col-span-1 inp" /><input id="adm-res-rank" type="number" min="1" max="24" placeholder="Sıra" class="inp" /><input id="adm-res-kills" type="number" min="0" placeholder="Kill" class="inp" /><button onclick="adminAddResult()" class="btn bg-amber-500 text-black">+ Ekle</button></div>
+      <div id="adm-results-list" class="space-y-2"></div>
+    </div>
+    <div id="adm-sub-takimlar" class="adm-sub-panel hidden card p-5"><div id="adm-teams-list" class="space-y-2"></div></div>
+  </div>`;
+
+function syncAdminUI(){
+  $("admin-active-ribbon").classList.toggle("hidden",!isAdmin);
+  $("nav-admin-badge").classList.toggle("hidden",!isAdmin);$("nav-admin-badge").classList.toggle("flex",isAdmin);
+  $("admin-gate-box").classList.toggle("hidden",isAdmin);$("admin-dashboard-box").classList.toggle("hidden",!isAdmin);
+  $("bnav-admin-label").textContent=isAdmin?"Yönetici 👑":"Yönetici";
+  if(isAdmin){$("cfg-announcement").value=state.settings.announcement;$("cfg-wp-num").value=state.settings.whatsappNumber;$("cfg-wp-link").value=state.settings.whatsappGroup;$("cfg-ig-link").value=state.settings.instagramLink;renderAdminAll();}
+  renderEvents();renderSlots();
+}
+function handleAdminLogin(e){e.preventDefault();if($("admin-password-input").value.trim()===ADMIN_PASSWORD){isAdmin=true;localStorage.setItem("gp2_is_admin","true");$("admin-password-input").value="";syncAdminUI();}else alert("Hatalı yönetici şifresi!");}
+function logoutAdmin(){isAdmin=false;localStorage.removeItem("gp2_is_admin");syncAdminUI();}
+function switchAdminSubTab(n,btn){document.querySelectorAll(".adm-sub-panel").forEach(p=>p.classList.add("hidden"));$("adm-sub-"+n).classList.remove("hidden");document.querySelectorAll(".adm-sub-btn").forEach(b=>b.className="adm-sub-btn btn bg-white/5 text-zinc-300");if(btn)btn.className="adm-sub-btn btn bg-amber-500 text-black";}
+function saveSiteSettings(){state.settings={announcement:$("cfg-announcement").value.trim(),whatsappNumber:$("cfg-wp-num").value.trim(),whatsappGroup:$("cfg-wp-link").value.trim(),instagramLink:$("cfg-ig-link").value.trim()};saveState();applySettings();alert("Kaydedildi!");}
+
+function renderAdminAll(){
+  if(!isAdmin)return;populateSelects();
+  $("adm-events-list").innerHTML=state.events.map(ev=>`<div class="card p-4 space-y-2"><div class="flex flex-wrap justify-between gap-2"><strong>${esc(ev.title)}</strong><div class="flex gap-2"><button onclick="adminToggleStatus('${ev.id}')" class="px-2 py-1 rounded bg-white/10 text-xs text-amber-300 font-bold">${ev.status==="open"?"Bitir":"Aç"}</button><button onclick="adminDeleteEvent('${ev.id}')" class="px-2 py-1 rounded bg-red-600/20 text-xs text-red-300 font-bold">Sil</button></div></div><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><input id="rid-${ev.id}" value="${esc(ev.roomId||"")}" placeholder="Oda ID" class="inp text-xs" /><input id="rps-${ev.id}" value="${esc(ev.roomPass||"")}" placeholder="Şifre" class="inp text-xs" /><div class="flex gap-2"><button onclick="adminSaveRoom('${ev.id}')" class="btn bg-emerald-600 text-white flex-1">Kaydet</button><button onclick="adminCopyRoomMsg('${ev.id}')" class="btn bg-amber-500 text-black">Kopyala</button></div></div></div>`).join("");
+  renderAdminSlots();
+  $("adm-app-count").textContent=state.applications.filter(a=>a.status==="pending").length;
+  $("adm-applications-list").innerHTML=state.applications.length?state.applications.map(a=>`<div class="p-3 rounded-xl bg-white/5 flex flex-wrap justify-between gap-2 text-xs"><div><strong>${esc(a.team)} [${esc(a.tag)}]</strong> · ${esc(a.eventTitle)} · #${esc(a.slot||"Oto")} · ${esc(a.contact)} (${a.status})</div><div class="flex gap-1.5"><button onclick="adminApproveApp('${a.id}')" class="px-2 py-1 rounded bg-emerald-600 font-bold">Onayla</button><button onclick="adminRejectApp('${a.id}')" class="px-2 py-1 rounded bg-red-600/30 font-bold">Reddet</button><button onclick="adminDeleteApp('${a.id}')" class="px-2 py-1 rounded bg-white/10">Sil</button></div></div>`).join(""):"Başvuru yok.";
+  renderAdminResults();
+  $("adm-teams-list").innerHTML=state.teams.map(t=>`<div class="p-3 rounded-xl bg-white/5 flex justify-between items-center text-xs"><span><strong>${esc(t.name)}</strong> (${esc(t.captain)})</span><div class="flex gap-2"><button onclick="adminToggleVerifyTeam('${t.id}')" class="px-2 py-1 rounded bg-amber-500/20 text-amber-300 font-bold">${t.verified?"Onayı Al":"Onayla"}</button><button onclick="adminDeleteTeam('${t.id}')" class="px-2 py-1 rounded bg-red-600/20 text-red-300 font-bold">Sil</button></div></div>`).join("");
+}
+
+function adminCreateEvent(){const t=$("adm-ev-title").value.trim();if(!t)return alert("Başlık girin.");state.events.unshift({id:"gp2-"+Date.now(),title:t,type:$("adm-ev-type").value,status:"open",map:$("adm-ev-map").value.trim()||"RONDO · SQUAD",prize:$("adm-ev-prize").value.trim()||"Ücretsiz",date:$("adm-ev-date").value?new Date($("adm-ev-date").value).toISOString():new Date(Date.now()+86400000).toISOString(),maxTeams:24,roomId:"",roomPass:"",slots:{},results:[]});saveState();refreshAll();}
+function adminDeleteEvent(id){if(confirm("Silinsin mi?")){state.events=state.events.filter(e=>e.id!==id);saveState();refreshAll();}}
+function adminToggleStatus(id){const e=state.events.find(x=>x.id===id);if(e){e.status=e.status==="open"?"completed":"open";e.type=e.status==="completed"?"completed":"scrim";saveState();refreshAll();}}
+function adminSaveRoom(id){const e=state.events.find(x=>x.id===id);if(e){e.roomId=$("rid-"+id).value;e.roomPass=$("rps-"+id).value;saveState();alert("Kaydedildi!");}}
+function adminCopyRoomMsg(id){const e=state.events.find(x=>x.id===id);if(e)navigator.clipboard?.writeText(`🔥 GP2 ODA\n${e.title}\nID: ${$("rid-"+id).value}\nŞifre: ${$("rps-"+id).value}`).then(()=>alert("Kopyalandı!"));}
+function quickAdminEditSlot(evId,n){const e=state.events.find(x=>x.id===evId);if(!e)return;const v=prompt(`Slot #${n}:`,e.slots[n]?.team||"");if(v===null)return;const c=v.trim().toUpperCase();if(!c)delete e.slots[n];else e.slots[n]={team:c,tag:c.slice(0,3)};saveState();refreshAll();}
+function renderAdminSlots(){const e=state.events.find(x=>x.id===$("adm-slot-event-select").value)||state.events[0];if(!e)return;let h="";for(let i=1;i<=e.maxTeams;i++)h+=`<div class="flex gap-1.5 p-2 rounded-xl bg-white/5 items-center"><span class="text-amber-400 font-bold w-6 text-xs">#${i}</span><input id="admsl-${i}" value="${esc(e.slots[i]?.team||"")}" class="inp !py-1 !px-2 text-xs flex-1" /><button onclick="adminSaveSlotItem('${e.id}',${i})" class="px-2 py-1 rounded bg-emerald-600 text-[11px] font-bold">Kaydet</button></div>`;$("adm-slots-editor").innerHTML=h;}
+function adminSaveSlotItem(id,n){const e=state.events.find(x=>x.id===id);if(!e)return;const v=$("admsl-"+n).value.trim().toUpperCase();if(!v)delete e.slots[n];else e.slots[n]={team:v,tag:v.slice(0,3)};saveState();refreshAll();}
+function adminClearAllSlots(){const e=state.events.find(x=>x.id===$("adm-slot-event-select").value);if(e&&confirm("Temizlensin mi?")){e.slots={};saveState();refreshAll();}}
+function adminApproveApp(id){const a=state.applications.find(x=>x.id===id);if(!a)return;const e=state.events.find(x=>x.id===a.eventId);if(e){let s=parseInt(a.slot,10);if(isNaN(s)||s<1||s>e.maxTeams||e.slots[s]){s=null;for(let i=1;i<=e.maxTeams;i++)if(!e.slots[i]){s=i;break;}}if(!s)return alert("Boş slot yok!");e.slots[s]={team:a.team,tag:a.tag};a.slot=String(s);}a.status="approved";saveState();refreshAll();alert("Onaylandı!");}
+function adminRejectApp(id){const a=state.applications.find(x=>x.id===id);if(a){a.status="rejected";saveState();refreshAll();}}
+function adminDeleteApp(id){state.applications=state.applications.filter(x=>x.id!==id);saveState();refreshAll();}
+function adminAddResult(){const e=state.events.find(x=>x.id===$("adm-res-event-select").value),t=$("adm-res-team").value.trim().toUpperCase(),r=parseInt($("adm-res-rank").value,10),k=parseInt($("adm-res-kills").value,10)||0;if(!e||!t||isNaN(r))return alert("Eksik bilgi.");const p=PLACEMENT_POINTS[r]||0,w=r===1?1:0,ex=e.results.find(x=>x.team===t);if(ex){ex.matches++;ex.wwcd+=w;ex.kills+=k;ex.placement+=p;}else e.results.push({team:t,matches:1,wwcd:w,kills:k,placement:p});e.status="completed";e.type="completed";saveState();refreshAll();}
+function renderAdminResults(){const e=state.events.find(x=>x.id===$("adm-res-event-select").value);$("adm-results-list").innerHTML=e&&e.results.length?e.results.map((r,i)=>`<div class="p-2 rounded bg-white/5 flex justify-between text-xs"><span>${esc(r.team)} · ${r.kills+r.placement} P</span><button onclick="adminDelRes('${e.id}',${i})" class="text-red-400 font-bold">Sil</button></div>`).join(""):"Kayıt yok.";}
+function adminDelRes(id,i){const e=state.events.find(x=>x.id===id);if(e){e.results.splice(i,1);saveState();refreshAll();}}
+function adminToggleVerifyTeam(id){const t=state.teams.find(x=>x.id===id);if(t){t.verified=!t.verified;saveState();refreshAll();}}
+function adminDeleteTeam(id){state.teams=state.teams.filter(x=>x.id!==id);saveState();refreshAll();}
+function copyGitHubExport(){navigator.clipboard?.writeText(JSON.stringify(state,null,2)).then(()=>alert("Kopyalandı!"));}
+function resetAllDemoData(){if(confirm("Sıfırlansın mı?")){state=structuredClone(DEFAULT_STATE);saveState();refreshAll();}}
+syncAdminUI();},180);}
+addBot("Merhaba! Ben <strong>GP2 Asistan</strong>. Her konuda yardımcı olmaya hazırım!",[{l:"Scrimler",a:"switchMainTab('scrimler')"},{l:"Takım Kur",a:"switchMainTab('takim')"}]);
+syncUserUI();renderTeams();
