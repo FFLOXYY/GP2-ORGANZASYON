@@ -1,0 +1,69 @@
+const ADMIN_PASSWORD="Rayzensenikratosözledi";
+const PLACEMENT_POINTS={1:10,2:6,3:5,4:4,5:3,6:2,7:1,8:1};
+const STORAGE_KEY="gp2_org_state_v2";
+const DEFAULT_STATE={
+  settings:{announcement:"GP2 ORGANİZASYON · Günlük Scrim & Turnuva Kayıtları Açık!",whatsappNumber:"905550000000",whatsappGroup:"https://chat.whatsapp.com/",instagramLink:"https://www.instagram.com/channel/RfyzMisGaxn8ZuzX/"},
+  events:[
+    {id:"gp2-rondo",title:"GP2 DAILY · RONDO",type:"scrim",status:"open",map:"RONDO · SQUAD",date:new Date(Date.now()+86400000).toISOString(),prize:"Ücretsiz",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"},2:{team:"TENAX",tag:"TNX"}},results:[]},
+    {id:"gp2-cup",title:"GP2 CUP · 5.000 ₺",type:"tournament",status:"open",map:"ERANGEL + RONDO",date:new Date(Date.now()+86400000*3).toISOString(),prize:"5.000 ₺",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"}},results:[]},
+    {id:"gp2-42",title:"GP2 NIGHT #42",type:"completed",status:"completed",map:"ERANGEL",date:new Date(Date.now()-86400000*2).toISOString(),prize:"1.500 ₺",maxTeams:24,roomId:"",roomPass:"",slots:{1:{team:"GP2 ESPORTS",tag:"GP2"}},results:[{team:"GP2 ESPORTS",matches:4,wwcd:2,kills:34,placement:26},{team:"TENAX",matches:4,wwcd:1,kills:29,placement:21}]}
+  ],
+  teams:[{id:"tm-1",name:"GP2 ESPORTS",tag:"GP2",captain:"@gp2_org",color:"from-red-600 to-red-900",roster:["Kratos","Rayzen","Vortex","Ghost"],verified:true}],
+  applications:[]
+};
+let state=(()=>{try{const r=localStorage.getItem(STORAGE_KEY);if(!r)return structuredClone(DEFAULT_STATE);const p=JSON.parse(r);return{settings:{...DEFAULT_STATE.settings,...(p.settings||{})},events:p.events||structuredClone(DEFAULT_STATE.events),teams:p.teams||structuredClone(DEFAULT_STATE.teams),applications:p.applications||[]};}catch{return structuredClone(DEFAULT_STATE);}})();
+let isAdmin=localStorage.getItem("gp2_is_admin")==="true";
+let currentUser=JSON.parse(localStorage.getItem("gp2_current_user")||"null");
+let currentFilter="all";
+const saveState=()=>localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+const esc=s=>String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const $=id=>document.getElementById(id);
+
+function showToast(m){let t=$("gp2-toast");if(!t){t=document.createElement("div");t.id="gp2-toast";t.className="fixed top-20 left-1/2 -translate-x-1/2 z-[99] px-4 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs shadow-xl";document.body.appendChild(t);}t.textContent=m;t.style.display="block";clearTimeout(t._t);t._t=setTimeout(()=>t.style.display="none",2400);}
+function drawRoundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h);c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();}
+function switchMainTab(tab){document.querySelectorAll(".main-view").forEach(v=>v.classList.add("hidden"));$("view-"+tab)?.classList.remove("hidden");document.querySelectorAll(".bnav-btn").forEach(b=>b.className="bnav-btn flex flex-col items-center justify-center gap-0.5 text-zinc-400");const b=$("bnav-"+tab);if(b)b.className=`bnav-btn flex flex-col items-center justify-center gap-0.5 font-bold ${tab==="yonetici"?"text-amber-400":"text-red-400"}`;if(isAdmin)$("bnav-yonetici").classList.add("text-amber-400");window.scrollTo({top:0,behavior:"smooth"});}
+function applySettings(){$("announcement-text").textContent=state.settings.announcement;$("hero-ig-link").href=state.settings.instagramLink||"#";$("hero-wp-link").href=state.settings.whatsappGroup||"#";}
+function filterEvents(t,btn){currentFilter=t;document.querySelectorAll(".filter-btn").forEach(b=>b.className="filter-btn btn bg-white/5 text-zinc-300");if(btn)btn.className="filter-btn btn bg-red-600 text-white";renderEvents();}
+function fmtCD(iso){const d=new Date(iso)-Date.now();if(d<=0)return"Bitti";const g=Math.floor(d/86400000),h=Math.floor(d%86400000/3600000),m=Math.floor(d%3600000/60000),s=Math.floor(d%60000/1000);return`${g>0?g+"g ":""}${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;}
+
+function renderEvents(){
+  $("stat-active-events").textContent=state.events.filter(e=>e.status==="open").length;
+  $("stat-total-teams").textContent=state.teams.length;
+  $("events-grid").innerHTML=state.events.filter(e=>currentFilter==="all"?true:e.type===currentFilter).map(ev=>{
+    const f=Object.keys(ev.slots||{}).length,pct=Math.min(100,Math.round(f/ev.maxTeams*100)),comp=ev.status==="completed",canc=ev.status==="cancelled";
+    const bg=canc?`<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-red-600/25 text-red-400">İptal</span>`:(comp?`<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-zinc-800 text-zinc-300">Bitti</span>`:`<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/20 text-emerald-400">Açık</span>`);
+    const ab=canc?`<span class="btn bg-zinc-800 text-zinc-500 text-center">İptal</span>`:(comp?`<button onclick="jumpToResult('${ev.id}')" class="btn bg-amber-500 text-black">Result</button>`:`<button onclick="openApplyModal('${ev.id}')" class="btn bg-red-600 text-white">Başvur</button>`);
+    return`<div class="card p-5 flex flex-col justify-between ${isAdmin?"!border-amber-500/40":""}"><div><div class="flex justify-between mb-2">${bg}<span class="text-xs font-bold text-amber-400">${esc(ev.prize)}</span></div><div class="text-[11px] text-red-400 font-semibold">${esc(ev.map)}</div><h3 class="font-display font-bold text-2xl mb-2">${esc(ev.title)}</h3><div class="text-xs text-zinc-400 mb-3">Süre: <strong class="text-amber-300 countdown-el" data-date="${ev.date}">${canc?"İptal Edildi":fmtCD(ev.date)}</strong> · ${f}/${ev.maxTeams}</div><div class="w-full h-1.5 bg-zinc-800 rounded-full mb-4 overflow-hidden"><div class="h-full bg-red-500" style="width:${pct}%"></div></div></div><div class="space-y-2"><div class="grid grid-cols-2 gap-2"><button onclick="jumpToSlots('${ev.id}')" class="btn bg-white/5 text-white">Slotlar</button>${ab}</div>${isAdmin?`<div class="grid grid-cols-3 gap-1.5 pt-2 border-t border-white/10"><button onclick="switchMainTab('yonetici');switchAdminSubTab('etkinlik')" class="py-1 rounded bg-amber-500/20 text-amber-300 text-[11px] font-bold">👑 Düzenle</button><button onclick="adminCancelEvent('${ev.id}')" class="py-1 rounded bg-orange-500/20 text-orange-300 text-[11px] font-bold">İptal</button><button onclick="adminDeleteEvent('${ev.id}',this)" class="py-1 rounded bg-red-600/25 text-red-300 text-[11px] font-bold">Sil</button></div>`:""}</div></div>`;
+  }).join("");
+}
+
+function populateSelects(){["slot-event-select","result-event-select","apply-event-id","adm-slot-event-select","adm-res-event-select"].forEach(id=>{const el=$(id);if(!el)return;const prev=el.value;el.innerHTML=state.events.map(e=>`<option value="${e.id}">${esc(e.title)}</option>`).join("");if(id==="result-event-select"&&!prev){const c=state.events.find(x=>x.results.length);if(c)el.value=c.id;}else if(prev&&state.events.some(x=>x.id===prev))el.value=prev;});}
+function jumpToSlots(id){$("slot-event-select").value=id;renderSlots();$("slotlar-sec").scrollIntoView({behavior:"smooth"});}
+function jumpToResult(id){$("result-event-select").value=id;renderResults();$("result-sec").scrollIntoView({behavior:"smooth"});}
+
+function renderSlots(){
+  const ev=state.events.find(e=>e.id===$("slot-event-select").value)||state.events[0],q=$("slot-search").value.trim().toLowerCase();if(!ev)return;
+  let h="";for(let i=1;i<=ev.maxTeams;i++){const sl=ev.slots[i],nm=sl?sl.team:"BOŞ SLOT";if(q&&!nm.toLowerCase().includes(q)&&!String(i).includes(q))continue;
+    h+=`<div class="flex items-center justify-between p-2.5 rounded-xl border ${sl?"card":"border-dashed border-white/10"}"><div class="flex items-center gap-2 truncate"><span class="w-7 h-7 rounded bg-red-600/20 text-red-400 font-display font-bold flex items-center justify-center text-xs">#${i}</span><span class="text-xs font-bold truncate ${sl?"text-white":"text-zinc-600"}">${esc(nm)}</span></div>${isAdmin?`<button onclick="quickAdminEditSlot('${ev.id}')" class="text-[11px] text-amber-400 font-bold">Düzenle</button>`:(sl?"":`<button onclick="openApplyModal('${ev.id}',${i})" class="text-[11px] text-red-400 font-bold">Al</button>`)}</div>`;}
+  $("slots-grid").innerHTML=h;
+}
+
+function renderResults(){
+  const ev=state.events.find(e=>e.id===$("result-event-select").value)||state.events[0];
+  if(!ev||!ev.results.length){$("champion-banner").innerHTML="";$("result-tbody").innerHTML=`<tr><td colspan="7" class="p-6 text-center text-zinc-500">Henüz Result yok.</td></tr>`;return;}
+  const s=[...ev.results].map(r=>({...r,total:r.kills+r.placement})).sort((a,b)=>b.total-a.total||b.wwcd-a.wwcd);
+  $("champion-banner").innerHTML=`<div class="card p-4 border-amber-500/40 bg-amber-500/10 flex justify-between items-center"><div><div class="text-[11px] text-amber-300 font-bold">🏆 ŞAMPİYON</div><div class="font-display font-bold text-2xl">${esc(s[0].team)}</div></div><div class="font-display font-bold text-2xl text-red-400">${s[0].total} P</div></div>`;
+  $("result-tbody").innerHTML=s.map((r,i)=>`<tr><td class="p-3 font-bold ${i===0?"text-amber-400":"text-zinc-400"}">#${i+1}</td><td class="p-3 font-bold">${esc(r.team)}</td><td class="p-3 text-center">${r.matches}</td><td class="p-3 text-center text-amber-400">${r.wwcd}</td><td class="p-3 text-center">${r.kills}</td><td class="p-3 text-center">${r.placement}</td><td class="p-3 text-right font-bold">${r.total}</td></tr>`).join("");
+}
+
+function openApplyModal(evId,slot){populateSelects();if(evId)$("apply-event-id").value=evId;if(slot)$("apply-slot").value=slot;$("apply-modal").classList.remove("hidden");$("apply-modal").classList.add("flex");}
+function closeApplyModal(){$("apply-modal").classList.add("hidden");$("apply-modal").classList.remove("flex");}
+function submitApplication(e){e.preventDefault();const ev=state.events.find(x=>x.id===$("apply-event-id").value);state.applications.unshift({id:"app-"+Date.now(),eventId:ev?.id||"",eventTitle:ev?.title||"-",team:$("apply-team").value.trim().toUpperCase(),tag:$("apply-tag").value.trim().toUpperCase(),contact:$("apply-contact").value.trim(),slot:$("apply-slot").value.trim(),roster:$("apply-roster").value.trim(),userNick:currentUser?currentUser.nick:"",status:"pending"});saveState();if(typeof syncUserUI==="function")syncUserUI();if(isAdmin&&typeof renderAdminAll==="function")renderAdminAll();closeApplyModal();showToast("Başvurun onaya gönderildi!");}
+function sendApplyToWhatsApp(){const ev=state.events.find(x=>x.id===$("apply-event-id").value);const m=`*GP2 BAŞVURU*\nEtkinlik: ${ev?.title||"-"}\nTakım: ${$("apply-team").value} [${$("apply-tag").value}]\nSlot: #${$("apply-slot").value||"Oto"}\nİletişim: ${$("apply-contact").value}`;window.open(`https://wa.me/${state.settings.whatsappNumber}?text=${encodeURIComponent(m)}`,"_blank");}
+
+function downloadSlotPNG(){const ev=state.events.find(e=>e.id===$("slot-event-select").value)||state.events[0];if(!ev)return;const c=$("export-canvas"),ctx=c.getContext("2d");ctx.fillStyle="#08080b";ctx.fillRect(0,0,1920,1080);ctx.fillStyle="#ef4444";ctx.fillRect(0,160,1920,4);ctx.fillStyle="#fff";ctx.font="bold 54px sans-serif";ctx.fillText("GP2 · SLOT LİSTESİ",70,80);ctx.fillStyle="#fbbf24";ctx.font="bold 26px sans-serif";ctx.fillText(ev.title,70,130);for(let i=1;i<=24;i++){const x=i<=12?70:990,y=200+((i-1)%12)*68,sl=ev.slots[i];ctx.fillStyle="#14141b";drawRoundRect(ctx,x,y,860,54,10);ctx.fill();ctx.fillStyle="#ef4444";drawRoundRect(ctx,x+8,y+7,70,40,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 24px sans-serif";ctx.fillText("#"+i,x+24,y+36);ctx.fillText(sl?sl.team:"BOŞ",x+100,y+36);}const a=document.createElement("a");a.download=`GP2-Slot.png`;a.href=c.toDataURL("image/png");a.click();}
+function downloadResultPNG(){const ev=state.events.find(e=>e.id===$("result-event-select").value)||state.events[0];if(!ev||!ev.results.length)return showToast("Result yok.");const s=[...ev.results].map(r=>({...r,total:r.kills+r.placement})).sort((a,b)=>b.total-a.total);const c=$("export-canvas"),ctx=c.getContext("2d");ctx.fillStyle="#08080b";ctx.fillRect(0,0,1920,1080);ctx.fillStyle="#f59e0b";ctx.fillRect(0,160,1920,4);ctx.fillStyle="#fff";ctx.font="bold 54px sans-serif";ctx.fillText("GP2 · RESULT",70,80);s.slice(0,14).forEach((r,i)=>{const y=210+i*56;ctx.fillStyle="#14141b";drawRoundRect(ctx,70,y,1780,46,8);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 23px sans-serif";ctx.fillText(`#${i+1} ${r.team}  |  Kill:${r.kills}  Sıra:${r.placement}  TOPLAM:${r.total}`,100,y+31);});const a=document.createElement("a");a.download=`GP2-Result.png`;a.href=c.toDataURL("image/png");a.click();}
+
+function refreshAll(){applySettings();populateSelects();renderEvents();renderSlots();renderResults();if(typeof renderTeams==="function")renderTeams();if(typeof syncUserUI==="function")syncUserUI();if(isAdmin&&typeof renderAdminAll==="function")renderAdminAll();}
+setInterval(()=>document.querySelectorAll(".countdown-el").forEach(el=>{if(el.textContent!=="İptal Edildi")el.textContent=fmtCD(el.dataset.date);}),1000);
+refreshAll();
