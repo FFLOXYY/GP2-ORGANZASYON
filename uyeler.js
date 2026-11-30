@@ -1,0 +1,70 @@
+$("view-giris").innerHTML=`
+  <h2 class="font-display font-bold text-3xl mb-5">Giriş Yap & Profilim</h2>
+  <form id="user-auth-box" onsubmit="handleUserLogin(event)" class="card p-6 space-y-3">
+    <input id="u-nick" required placeholder="Oyun İçi Nick *" class="inp" />
+    <input id="u-pubgid" required placeholder="PUBG Mobile ID *" class="inp" />
+    <div class="grid grid-cols-2 gap-2"><input id="u-contact" placeholder="Instagram / Tel" class="inp" /><select id="u-role" class="inp"><option>IGL (Kaptan)</option><option>Fragger</option><option>Sniper</option><option>Support</option></select></div>
+    <input id="u-pass" required type="password" placeholder="Şifre *" class="inp" />
+    <button type="submit" class="btn bg-red-600 text-white w-full py-3">Giriş Yap / Kayıt Ol</button>
+  </form>
+  <div id="user-profile-box" class="hidden space-y-4">
+    <div class="card p-5 flex flex-wrap items-center justify-between gap-3 border-red-500/30">
+      <div class="flex items-center gap-3"><div id="prof-avatar" class="w-12 h-12 rounded-xl bg-red-600 flex items-center justify-center font-display font-bold text-2xl">G</div><div><div id="prof-nick" class="font-display font-bold text-2xl"></div><div id="prof-meta" class="text-xs text-zinc-400"></div></div></div>
+      <div class="flex gap-2"><button onclick="switchMainTab('takim')" class="btn bg-white text-black">Takım Kur</button><button onclick="logoutUser()" class="btn bg-white/10 text-white">Çıkış</button></div>
+    </div>
+    <div class="card p-5"><h3 class="font-bold mb-2">Başvurularım</h3><div id="user-applications-list" class="space-y-2 text-xs text-zinc-400"></div></div>
+  </div>`;
+
+$("view-takim").innerHTML=`
+  <h2 class="font-display font-bold text-3xl mb-5">Takım Oluştur</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
+    <form onsubmit="createTeam(event)" class="card p-5 space-y-3">
+      <div class="grid grid-cols-3 gap-2"><input id="t-name" oninput="updateTeamPreview()" required placeholder="Takım Adı *" class="col-span-2 inp" /><input id="t-tag" oninput="updateTeamPreview()" required maxlength="4" placeholder="Tag *" class="inp uppercase" /></div>
+      <div class="grid grid-cols-2 gap-2"><input id="t-captain" oninput="updateTeamPreview()" required placeholder="Kaptan (@ig/Tel) *" class="inp" /><select id="t-color" onchange="updateTeamPreview()" class="inp"><option value="from-red-600 to-red-900">Kırmızı</option><option value="from-amber-500 to-orange-700">Altın</option><option value="from-emerald-500 to-teal-800">Yeşil</option><option value="from-blue-600 to-indigo-900">Mavi</option></select></div>
+      <div class="grid grid-cols-2 gap-2"><input id="t-p1" required placeholder="1. Oyuncu" class="inp text-xs" /><input id="t-p2" required placeholder="2. Oyuncu" class="inp text-xs" /><input id="t-p3" required placeholder="3. Oyuncu" class="inp text-xs" /><input id="t-p4" required placeholder="4. Oyuncu" class="inp text-xs" /></div>
+      <input id="t-sub" placeholder="Yedek (Opsiyonel)" class="inp text-xs" />
+      <button type="submit" class="btn bg-amber-500 text-black w-full py-3">Takımı Kaydet</button>
+    </form>
+    <div class="card p-5 flex flex-col justify-between">
+      <div><div class="text-xs text-zinc-400 mb-2">ÖNİZLEME</div><div id="team-preview-card" class="rounded-2xl p-5 bg-gradient-to-br from-red-600 to-red-900 border border-white/20"><span id="prev-tag" class="px-2 py-0.5 rounded bg-black/40 text-xs font-bold">[TAG]</span><div id="prev-name" class="font-display font-bold text-3xl mt-2">TAKIM ADINIZ</div><div id="prev-captain" class="text-xs text-white/80">Kaptan: -</div></div></div>
+      <p class="text-xs text-zinc-400 mt-3">Kaydettiğin takımla tek tıkla scrimlere başvurabilirsin.</p>
+    </div>
+  </div>
+  <h3 class="font-display font-bold text-2xl mb-3">Kayıtlı Takımlar</h3>
+  <div id="teams-list-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>`;
+
+$("view-asistan").innerHTML=`
+  <div class="flex items-center justify-between mb-4"><h2 class="font-display font-bold text-3xl">GP2 Akıllı Asistan</h2><span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">● Çevrimiçi</span></div>
+  <div class="flex flex-wrap gap-1.5 mb-3">
+    <button onclick="askAssistant('Nasıl katılırım?')" class="btn bg-white/5 border border-white/10">Nasıl katılırım?</button>
+    <button onclick="askAssistant('Puanlama nasıl?')" class="btn bg-white/5 border border-white/10">Puanlama?</button>
+    <button onclick="askAssistant('Oda ID ve şifre?')" class="btn bg-white/5 border border-white/10">Oda ID/Şifre?</button>
+    <button onclick="askAssistant('Kurallar neler?')" class="btn bg-white/5 border border-white/10">Kurallar?</button>
+    <button onclick="askAssistant('Ödüller nasıl ödenir?')" class="btn bg-white/5 border border-white/10">Ödüller?</button>
+  </div>
+  <div class="card overflow-hidden flex flex-col h-[50vh] min-h-[320px]">
+    <div id="assistant-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+    <form onsubmit="handleAssistantForm(event)" class="p-3 border-t border-white/10 flex gap-2"><input id="assistant-input" placeholder="Bir soru yaz..." class="inp flex-1" /><button type="submit" class="btn bg-red-600 text-white">Gönder</button></form>
+  </div>`;
+
+function syncUserUI(){
+  $("user-auth-box").classList.toggle("hidden",!!currentUser);$("user-profile-box").classList.toggle("hidden",!currentUser);
+  $("nav-user-label").textContent=currentUser?currentUser.nick:"Giriş Yap";$("nav-user-dot").className=`w-2 h-2 rounded-full ${currentUser?"bg-emerald-400":"bg-zinc-500"}`;
+  if(currentUser){
+    $("prof-avatar").textContent=currentUser.nick[0].toUpperCase();$("prof-nick").textContent=currentUser.nick;$("prof-meta").textContent=`ID: ${currentUser.pubgId} · ${currentUser.role}`;
+    const apps=state.applications.filter(a=>a.userNick===currentUser.nick);
+    $("user-applications-list").innerHTML=apps.length?apps.map(a=>`<div class="p-2 rounded bg-white/5 flex justify-between"><span>${esc(a.team)} · ${esc(a.eventTitle)}</span><strong class="text-amber-300">${a.status}</strong></div>`).join(""):"Başvuru yok.";
+  }
+}
+function handleUserLogin(e){e.preventDefault();currentUser={nick:$("u-nick").value.trim(),pubgId:$("u-pubgid").value.trim(),contact:$("u-contact").value.trim(),role:$("u-role").value};localStorage.setItem("gp2_current_user",JSON.stringify(currentUser));syncUserUI();}
+function logoutUser(){currentUser=null;localStorage.removeItem("gp2_current_user");syncUserUI();}
+function updateTeamPreview(){$("team-preview-card").className=`rounded-2xl p-5 bg-gradient-to-br ${$("t-color").value} border border-white/20`;$("prev-name").textContent=($("t-name").value.trim()||"TAKIM ADINIZ").toUpperCase();$("prev-tag").textContent=`[${($("t-tag").value.trim()||"TAG").toUpperCase()}]`;$("prev-captain").textContent="Kaptan: "+($("t-captain").value.trim()||"-");}
+function createTeam(e){e.preventDefault();state.teams.unshift({id:"tm-"+Date.now(),name:$("t-name").value.trim().toUpperCase(),tag:$("t-tag").value.trim().toUpperCase(),captain:$("t-captain").value.trim(),color:$("t-color").value,verified:false,roster:[$("t-p1").value,$("t-p2").value,$("t-p3").value,$("t-p4").value,$("t-sub").value].filter(Boolean)});saveState();renderTeams();renderEvents();e.target.reset();updateTeamPreview();alert("Takım oluşturuldu!");}
+function renderTeams(){$("teams-list-grid").innerHTML=state.teams.map(t=>`<div class="card p-4 flex flex-col justify-between"><div><div class="rounded-xl p-4 bg-gradient-to-br ${esc(t.color)} mb-2"><span class="px-2 py-0.5 rounded bg-black/40 text-[11px] font-bold">[${esc(t.tag)}]</span> ${t.verified?"✔":""}<div class="font-display font-bold text-2xl mt-1">${esc(t.name)}</div><div class="text-xs text-white/80">${esc(t.captain)}</div></div><div class="text-xs text-zinc-400 mb-3">${t.roster.map(esc).join(", ")}</div></div><button onclick="applyWithTeam('${t.id}')" class="btn bg-red-600 text-white w-full">Bu Takımla Başvur</button></div>`).join("");}
+function applyWithTeam(id){const t=state.teams.find(x=>x.id===id);if(!t)return;openApplyModal();$("apply-team").value=t.name;$("apply-tag").value=t.tag;$("apply-contact").value=t.captain;$("apply-roster").value=t.roster.join(", ");}
+
+function addBot(h,btns=[]){const b=btns.map(x=>`<button onclick="${x.a}" class="px-2.5 py-1 rounded bg-white/10 text-xs font-bold text-amber-300">${esc(x.l)}</button>`).join("");$("assistant-messages").innerHTML+=`<div class="flex justify-start"><div class="max-w-[85%] p-3 rounded-2xl bg-zinc-900 border border-white/10"><div class="text-[10px] text-emerald-400 font-bold mb-1">GP2 Asistan</div><div>${h}</div>${b?`<div class="flex gap-1.5 mt-2">${b}</div>`:""}</div></div>`;$("assistant-messages").scrollTop=99999;}
+function handleAssistantForm(e){e.preventDefault();const q=$("assistant-input").value.trim();if(!q)return;$("assistant-input").value="";askAssistant(q);}
+function askAssistant(q){$("assistant-messages").innerHTML+=`<div class="flex justify-end"><div class="max-w-[80%] p-3 rounded-2xl bg-red-600 text-white">${esc(q)}</div></div>`;const s=q.toLowerCase();setTimeout(()=>{if(s.includes("katıl")||s.includes("başvur"))addBot("<strong>Takım Kur</strong> kısmından takımını kaydet veya <strong>Başvur</strong> butonundan slot seç.",[{l:"Takım Kur",a:"switchMainTab('takim')"},{l:"Başvur",a:"openApplyModal()"}]);else if(s.includes("puan")||s.includes("kill"))addBot("Puanlama: 1.=10, 2.=6, 3.=5, 4.=4, 5.=3, 6.=2, 7-8.=1 puan + Her Kill 1 puan.");else if(s.includes("id")||s.includes("şifre")||s.includes("oda"))addBot("Oda ID ve Şifre maçtan <strong>15 dk önce</strong> WhatsApp grubunda paylaşılır.");else if(s.includes("kural")||s.includes("hile"))addBot("Emülatör, hile, config ve teaming yasaktır; herkes kendi slotunda beklemelidir.");else if(s.includes("ödül"))addBot("Ödüller Result onaylanınca kaptanın IBAN/Papara hesabına ödenir.");else addBot("Scrimler, kurallar, puanlama, oda ID veya ödüller hakkında sorabilirsin.",[{l:"WhatsApp",a:"window.open('https://wa.me/'+state.settings.whatsappNumber,'_blank')"}]);},180);}
+addBot("Merhaba! Ben <strong>GP2 Asistan</strong>. Her konuda yardımcı olmaya hazırım!",[{l:"Scrimler",a:"switchMainTab('scrimler')"},{l:"Takım Kur",a:"switchMainTab('takim')"}]);
+syncUserUI();renderTeams();
